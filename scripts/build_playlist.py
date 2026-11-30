@@ -47,7 +47,7 @@ def norm(value):
     return re.sub(r"[^a-z0-9]+", "", (value or "").lower())
 
 def attrs(info):
-    return {k.lower(): v for k, v in re.findall(r'([\\w-]+)="([^"]*)"', info)}
+    return {k.lower(): v for k, v in re.findall(r'([\w-]+)="([^"]*)"', info)}
 
 def display_name(info):
     return info.rsplit(",", 1)[-1].strip() if "," in info else ""
@@ -184,27 +184,27 @@ def main():
 
     selected.sort(key=lambda item: (GROUPS.index(item[0]), (item[1] or "").casefold(), item[3]))
 
-    with open("master.m3u", "w", encoding="utf-8", newline="\\n") as output:
-        output.write("#EXTM3U\\n")
+    with open("master.m3u", "w", encoding="utf-8", newline="\n") as output:
+        output.write("#EXTM3U\n")
         for genre, name, info, stream_url, language in selected:
-            output.write(set_group(info, genre) + "\\n" + stream_url + "\\n")
+            output.write(set_group(info, genre) + "\n" + stream_url + "\n")
 
     genre_counts = Counter(item[0] for item in selected)
     language_counts = Counter(item[4] for item in selected)
     with open("PLAYLIST-STATUS.md", "w", encoding="utf-8") as status:
-        status.write("# Bengali, Odia and Hindi playlist status\\n\\n")
-        status.write(f"Generated: {datetime.now(timezone.utc).isoformat()}\\n\\n")
-        status.write(f"Selected unique streams: {len(selected)}\\n\\n")
-        status.write("| Main category | Channels |\\n|---|---:|\\n")
+        status.write("# Bengali, Odia and Hindi playlist status\n\n")
+        status.write(f"Generated: {datetime.now(timezone.utc).isoformat()}\n\n")
+        status.write(f"Selected unique streams: {len(selected)}\n\n")
+        status.write("| Main category | Channels |\n|---|---:|\n")
         for genre in GROUPS:
-            status.write(f"| {genre} | {genre_counts[genre]} |\\n")
-        status.write("\\n## Language coverage (for verification)\\n\\n")
+            status.write(f"| {genre} | {genre_counts[genre]} |\n")
+        status.write("\n## Language coverage (for verification)\n\n")
         for language in ("Bengali", "Odia", "Hindi"):
-            status.write(f"- {language}: {language_counts[language]}\\n")
-        status.write(f"\\nExcluded: {excluded_language} streams outside the three target languages; ")
-        status.write(f"{excluded_genre} target-language streams without one of the four requested genres.\\n")
-        status.write("\\nChannel names are sorted A-Z inside each main category. ")
-        status.write("News classification has priority over all other genres.\\n")
+            status.write(f"- {language}: {language_counts[language]}\n")
+        status.write(f"\nExcluded: {excluded_language} streams outside the three target languages; ")
+        status.write(f"{excluded_genre} target-language streams without one of the four requested genres.\n")
+        status.write("\nChannel names are sorted A-Z inside each main category. ")
+        status.write("News classification has priority over all other genres.\n")
 
 if __name__ == "__main__":
     main()
