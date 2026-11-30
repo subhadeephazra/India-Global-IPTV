@@ -1,17 +1,11 @@
 #!/usr/bin/env python3
-"""Build a genre-first India + international IPTV playlist.
-
-India is grouped into five flat genres. International channels are grouped
-into English and Other. Classification uses IPTV-org channel metadata,
-category lists, and a small explicit correction list for known channels.
-"""
+"""Build a genre-first India + international IPTV playlist with language subgroups."""
 import csv
 import re
 from collections import Counter
 from datetime import datetime, timezone
 from io import StringIO
 from urllib.request import Request, urlopen
-from urllib.error import URLError, HTTPError
 
 BASE = "https://iptv-org.github.io/iptv"
 CHANNELS_CSV = "https://raw.githubusercontent.com/iptv-org/database/master/data/channels.csv"
@@ -21,8 +15,6 @@ SOURCES = [
     ("English", f"{BASE}/languages/eng.m3u"),
 ]
 
-# Explicit channel-name corrections override incomplete or incorrect metadata.
-# Keys are normalised channel names (lowercase alphanumeric only).
 OVERRIDES = {
     "argus": "Indian - News",
     "argus news": "Indian - News",
@@ -38,8 +30,20 @@ OVERRIDES = {
     "zee odisha": "Indian - News",
 }
 
+LANGUAGE_ALIASES = {
+    "Bengali": {"ben", "bn", "bengali", "bangla"},
+    "Odia": {"ori", "ory", "or", "odia", "oriya"},
+    "Hindi": {"hin", "hi", "hindi"},
+}
+LANGUAGE_ORDER = {"Bengali": 0, "Odia": 1, "Hindi": 2, "Other": 3}
+GROUP_ORDER = [
+    "Indian - News", "Indian - Entertainment", "Indian - Music",
+    "Indian - Devotional", "Indian - Others",
+    "International - English", "International - Others",
+]
+
 def fetch(url):
-    req = Request(url, headers={"User-Agent": "India-Global-IPTV-Builder/2.0"})
+    req = Request(url, headers={"User-Agent": "India-Global-IPTV-Builder/3.0"})
     with urlopen(req, timeout=90) as response:
         return response.read().decode("utf-8-sig", errors="replace")
 
@@ -81,7 +85,6 @@ def channel_record(info, channels):
     tvg_id = a.get("tvg-id", "").strip()
     row = channels.get(tvg_id, {})
     name = display_name(info)
-    # Match channel name if the playlist's tvg-id is absent or outdated.
     if not row and name:
         target = norm(name)
         for candidate in channels.values():
@@ -92,39 +95,59 @@ def channel_record(info, channels):
                 break
     return row, name, a
 
+def language_group(row):
+    raw = (row.get("languages") or "").lower()
+    tokens = {t.strip() for t in re.split(r"[,;|/ ]+", raw) if t.strip()}
+    for label, aliases in LANGUAGE_ALIASES.items():
+        if tokens.intersection(aliases):
+            return label
+    return "Other"
+
 def classify_india(info, channels):
     row, name, _ = channel_record(info, channels)
     key = norm(name)
-    if key in OVERRIDES:
-        return OVERRIDES[key]
+    base = OVERRIDES.get(key)
+    if not base:
+        cats = {c.strip() for c in (row.get("categories") or "").lower().replace(";", ",").split(",") if c.strip()}
+        if "news" in cats or "legislative" in cats:
+            base = "Indian - News"
+        elif "religious" in cats:
+            base = "Indian - Devotional"
+        elif "music" in cats:
+            base = "Indian - Music"
+        elif cats.intersection({"entertainment", "movies", "series", "comedy", "animation", "culture"}):
+            base = "Indian - Entertainment"
+        else:
+            n = (name or "").lower()
+            if any(w in n for w in ("news", "samachar", "khabar", "bulletin")):
+                base = "Indian - News"
+            elif any(w in n for w in ("bhakti", "devotional", "spiritual", "darshan", "aastha", "satsang", "bhajan", "sanatan")):
+                base = "Indian - Devotional"
+            elif any(w in n for w in ("music", "songs", "beats", "dhun")):
+                base = "Indian - Music"
+            elif any(w in n for w in ("movies", "cinema", "entertainment", "serial", "plus", "gold", "classic")):
+                base = "Indian - Entertainment"
+            else:
+                base = "Indian - Others"
 
-    cats = set((row.get("categories") or "").lower().replace(";", ",").split(","))
-    cats = {c.strip() for c in cats if c.strip()}
-    # Prefer declared editorial genre, not language.
-    if "news" in cats or "legislative" in cats:
-        return "Indian - News"
-    if "religious" in cats:
-        return "Indian - Devotional"
-    if "music" in cats:
-        return "Indian - Music"
-    if cats.intersection({"entertainment", "movies", "series", "comedy", "animation", "culture"}):
-        return "Indian - Entertainment"
-
-    n = (name or "").lower()
-    if any(w in n for w in ("news", "samachar", "khabar", "bulletin")):
-        return "Indian - News"
-    if any(w in n for w in ("bhakti", "devotional", "spiritual", "darshan", "aastha", "satsang", "bhajan", "sanatan")):
-        return "Indian - Devotional"
-    if any(w in n for w in ("music", "songs", "beats", "dhun")):
-        return "Indian - Music"
-    if any(w in n for w in ("movies", "cinema", "entertainment", "serial", "plus", "gold", "classic")):
-        return "Indian - Entertainment"
-    return "Indian - Others"
+    if base in {"Indian - News", "Indian - Entertainment"}:
+        return f"{base} / {language_group(row)}"
+    return base
 
 def set_group(info, group):
     if re.search(r'group-title="[^"]*"', info):
         return re.sub(r'group-title="[^"]*"', f'group-title="{group}"', info, count=1)
     return info.replace("#EXTINF:", f'#EXTINF:-1 group-title="{group}" ', 1)
+
+def group_sort_key(group):
+    if group.startswith("Indian - News / "):
+        return (0, LANGUAGE_ORDER.get(group.rsplit(" / ", 1)[-1], 9))
+    if group.startswith("Indian - Entertainment / "):
+        return (1, LANGUAGE_ORDER.get(group.rsplit(" / ", 1)[-1], 9))
+    try:
+        return (GROUP_ORDER.index(group), 0)
+    except ValueError:
+        return (99, 0)
 
 def main():
     channels = load_channels()
@@ -134,21 +157,18 @@ def main():
     english_urls = {url for _, url in english_entries}
     english_ids = {attrs(info).get("tvg-id", "") for info, _ in english_entries}
 
-    output = ["#EXTM3U"]
+    entries = []
     seen = set()
     counts = Counter()
-    errors = []
 
-    # India playlist is authoritative for India membership.
     for info, url in india_entries:
         if url in seen:
             continue
         seen.add(url)
         group = classify_india(info, channels)
-        output.extend([set_group(info, group), url])
+        entries.append((group, display_name(info), info, url))
         counts[group] += 1
 
-    # Add international channels from the complete IPTV-org index.
     for info, url in all_entries:
         if url in seen:
             continue
@@ -161,31 +181,34 @@ def main():
         else:
             group = "International - Others"
         seen.add(url)
-        output.extend([set_group(info, group), url])
+        entries.append((group, name, info, url))
         counts[group] += 1
 
-    if len(output) == 1:
+    if not entries:
         raise SystemExit("No playlist entries were fetched; refusing to publish an empty list.")
+
+    # Sort channels A-Z within each category; keep the requested language subgroup order.
+    entries.sort(key=lambda item: (group_sort_key(item[0]), (item[1] or "").casefold(), item[3]))
+
+    output = ["#EXTM3U"]
+    for group, name, info, url in entries:
+        output.extend([set_group(info, group), url])
 
     with open("master.m3u", "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(output) + "\n")
 
-    order = [
-        "Indian - News", "Indian - Entertainment", "Indian - Music",
-        "Indian - Devotional", "Indian - Others",
-        "International - English", "International - Others",
-    ]
     with open("PLAYLIST-STATUS.md", "w", encoding="utf-8") as f:
         f.write("# India-Global-IPTV playlist status\n\n")
         f.write(f"Generated: {datetime.now(timezone.utc).isoformat()}\n\n")
         f.write(f"Unique stream URLs: {len(seen)}\n\n")
-        for group in order:
+        for group in sorted(counts, key=group_sort_key):
             f.write(f"- {group}: {counts[group]}\n")
         f.write("\n## Classification notes\n")
-        f.write("- Indian channels are grouped by genre, not language.\n")
+        f.write("- Indian News and Entertainment channels are split into Bengali, Odia, Hindi and Other language groups.\n")
+        f.write("- Channel names are sorted alphabetically (A-Z) within each group.\n")
+        f.write("- Other Indian genres remain in their own categories.\n")
         f.write("- International channels are grouped by English vs other languages.\n")
-        f.write("- Classification uses IPTV-org channel metadata and explicit name corrections.\n")
-        f.write("- Unknown Indian genres fall under Indian - Others.\n")
+        f.write("- Classification uses IPTV-org metadata and explicit channel-name corrections.\n")
         f.write("- Stream availability, quality, regional access and rights are controlled by stream hosts.\n")
 
 if __name__ == "__main__":
