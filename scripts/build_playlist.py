@@ -96,25 +96,19 @@ def channel_record(info, channels):
     return row, name, a
 
 def language_group(row, info_attrs=None):
-    # IPTV-org database values may be full language names or ISO codes;
-    # some playlist entries also expose tvg-language metadata.
+    # Accept both ISO codes and full language names from database/playlist metadata.
     raw = " ".join([
         row.get("languages") or "",
         (info_attrs or {}).get("tvg-language", ""),
         (info_attrs or {}).get("language", ""),
     ]).lower()
+    tokens = {norm(t) for t in re.split(r"[,;|/]+", raw) if t.strip()}
     compact = norm(raw)
-    if any(norm(alias) in compact for alias in (
-        "Bengali", "Bangla", "ben", "bn"
-    )):
+    if "bengali" in compact or "bangla" in compact or tokens.intersection({"ben", "bn"}):
         return "Bengali"
-    if any(norm(alias) in compact for alias in (
-        "Odia", "Oriya", "ori", "ory"
-    )):
+    if "odia" in compact or "oriya" in compact or tokens.intersection({"ori", "ory", "or"}):
         return "Odia"
-    if any(norm(alias) in compact for alias in (
-        "Hindi", "hin", "hi"
-    )):
+    if "hindi" in compact or tokens.intersection({"hin", "hi"}):
         return "Hindi"
     return "Other"
 
