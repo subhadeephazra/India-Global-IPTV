@@ -1,0 +1,58 @@
+name: Novatica Android APK Release
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "app/**"
+      - "settings.gradle.kts"
+      - "build.gradle.kts"
+      - "gradle.properties"
+      - ".github/workflows/android-release.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Verify preinstalled Android SDK
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          test -d "$ANDROID_HOME/platforms" || (echo "Android SDK platforms directory missing" && exit 1)
+      - name: Install Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Assemble APK
+        run: gradle --no-daemon assembleDebug
+      - name: Upload APK as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: novatica-mobile-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - name: Publish APK on GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: novatica-mobile-v1.0.0
+          name: Novatica Mobile v1.0.0
+          body: |
+            Novatica Mobile Android APK.
+            Languages: Odia, Bengali and Hindi.
+            Categories: Entertainment, Devotional, Music and News.
+            Search, favourites and live stream playback included.
+            Built with ❤️ by Subhadeep Hazra.
+          files: app/build/outputs/apk/debug/app-debug.apk
+          overwrite_files: true
+          make_latest: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
