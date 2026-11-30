@@ -1,6 +1,6 @@
 # India-Global-IPTV playlist status
 
-Generated: 2026-11-30T06:22:28.971903+00:00
+Generated: 2026-11-30T06:40:26.979194+00:00
 
 Unique stream URLs: 11594
 
