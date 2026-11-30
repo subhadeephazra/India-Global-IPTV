@@ -1,21 +1,22 @@
-# India-Global-IPTV playlist status
+# Bengali, Odia and Hindi playlist status
 
-Generated: 2026-11-30T06:40:26.979194+00:00
+Generated: 2026-11-30T06:53:21.237785+00:00
 
-Unique stream URLs: 11594
+Selected unique streams: 131
 
-- Indian - News / Other: 155
-- Indian - Entertainment / Other: 46
-- Indian - Music: 21
-- Indian - Devotional: 28
-- Indian - Others: 613
-- International - English: 2898
-- International - Others: 7833
+| Main category | Channels |
+|---|---:|
+| News | 83 |
+| Entertainment | 14 |
+| Devotional | 20 |
+| Music | 14 |
 
-## Classification notes
-- Indian News and Entertainment channels are split into Bengali, Odia, Hindi and Other language groups.
-- Channel names are sorted alphabetically (A-Z) within each group.
-- Other Indian genres remain in their own categories.
-- International channels are grouped by English vs other languages.
-- Classification uses IPTV-org metadata and explicit channel-name corrections.
-- Stream availability, quality, regional access and rights are controlled by stream hosts.
+## Language coverage (for verification)
+
+- Bengali: 19
+- Odia: 4
+- Hindi: 108
+
+Excluded: 11135 streams outside the three target languages; 328 target-language streams without one of the four requested genres.
+
+Channel names are sorted A-Z inside each main category. News classification has priority over all other genres.
