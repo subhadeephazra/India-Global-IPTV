@@ -51,7 +51,7 @@ private val MUTED = Color(0xFF9AA6BA)
 
 data class TvChannel(val name: String, val url: String, val category: String, val language: String, val tvgId: String)
 data class M3uEntry(val info: String, val url: String) {
-    fun attr(key: String): String = Regex("""(?i)${Regex.escape(key)}="([^"]*)"""")
+    fun attr(key: String): String = Regex("(?i)" + Regex.escape(key) + "=\"([^\"]*)\"")
         .find(info)?.groupValues?.getOrNull(1).orEmpty()
     val name: String get() = info.substringAfterLast(",").trim().ifBlank { "Unknown channel" }
 }
