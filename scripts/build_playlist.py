@@ -10,11 +10,12 @@ from datetime import datetime, timezone
 
 BASE = "https://iptv-org.github.io/iptv"
 SOURCES = [
-    ("India", f"{BASE}/countries/in.m3u"),
+    # Language lists first so shared streams are filed under the requested language.
     ("Bengali", f"{BASE}/languages/ben.m3u"),
-    ("Odia", f"{BASE}/languages/ori.m3u"),
     ("Odia", f"{BASE}/languages/ory.m3u"),
+    ("Odia", f"{BASE}/languages/ori.m3u"),
     ("Hindi", f"{BASE}/languages/hin.m3u"),
+    ("India • Other", f"{BASE}/countries/in.m3u"),
     ("International • English", f"{BASE}/languages/eng.m3u"),
 ]
 
