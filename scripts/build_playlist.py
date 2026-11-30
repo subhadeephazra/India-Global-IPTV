@@ -53,12 +53,16 @@ def display_name(info):
     return info.rsplit(",", 1)[-1].strip() if "," in info else ""
 
 def load_channels():
-    result = {}
+    by_id, by_name = {}, {}
     for row in csv.DictReader(StringIO(fetch(CHANNELS_CSV))):
         channel_id = (row.get("id") or "").strip()
         if channel_id:
-            result[channel_id] = row
-    return result
+            by_id[channel_id] = row
+        for candidate_name in [row.get("name", "")] + (row.get("alt_names", "") or "").split(";"):
+            key = norm(candidate_name)
+            if key and key not in by_name:
+                by_name[key] = row
+    return by_id, by_name
 
 def load_language_indexes():
     indexes = {}
@@ -96,19 +100,11 @@ def language_for(info, stream_url, row, indexes):
         return "Hindi"
     return None
 
-def channel_row(info, channels):
+def channel_row(info, channels, channel_names):
     a = attrs(info)
     channel_id = a.get("tvg-id", "").strip()
-    row = channels.get(channel_id, {})
     name = display_name(info)
-    if not row and name:
-        target = norm(name)
-        for candidate in channels.values():
-            candidates = [candidate.get("name", "")]
-            candidates += (candidate.get("alt_names", "") or "").split(";")
-            if target and any(norm(n) == target for n in candidates):
-                row = candidate
-                break
+    row = channels.get(channel_id) or channel_names.get(norm(name), {})
     return row, name
 
 def genre_for(info, row, name):
@@ -151,7 +147,7 @@ def set_group(info, group):
     return info.replace("#EXTINF:", f'#EXTINF:-1 group-title="{group}" ', 1)
 
 def main():
-    channels = load_channels()
+    channels, channel_names = load_channels()
     language_indexes = load_language_indexes()
 
     candidates = []
@@ -168,7 +164,7 @@ def main():
     excluded_language = 0
     excluded_genre = 0
     for stream_url, info in by_url.items():
-        row, name = channel_row(info, channels)
+        row, name = channel_row(info, channels, channel_names)
         language = language_for(info, stream_url, row, language_indexes)
         if not language:
             excluded_language += 1
