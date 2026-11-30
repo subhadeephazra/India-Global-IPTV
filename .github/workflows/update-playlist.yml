@@ -2,6 +2,10 @@ name: Update IPTV master playlist
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - "scripts/build_playlist.py"
+      - ".github/workflows/update-playlist.yml"
   schedule:
     - cron: "17 3 * * *"
 
