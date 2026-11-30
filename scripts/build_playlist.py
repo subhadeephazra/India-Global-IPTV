@@ -14,6 +14,11 @@ SOURCES = [
     ("All", f"{BASE}/index.m3u"),
     ("English", f"{BASE}/languages/eng.m3u"),
 ]
+LANGUAGE_SOURCES = {
+    "Bengali": f"{BASE}/languages/ben.m3u",
+    "Odia": f"{BASE}/languages/ori.m3u",
+    "Hindi": f"{BASE}/languages/hin.m3u",
+}
 
 OVERRIDES = {
     "argus": "Indian - News",
@@ -95,14 +100,14 @@ def channel_record(info, channels):
                 break
     return row, name, a
 
-def language_group(row, info_attrs=None):
-    # Accept both ISO codes and full language names from database/playlist metadata.
-    raw = " ".join([
-        row.get("languages") or "",
-        (info_attrs or {}).get("tvg-language", ""),
-        (info_attrs or {}).get("language", ""),
-    ]).lower()
-    tokens = {norm(t) for t in re.split(r"[,;|/]+", raw) if t.strip()}
+def language_group(info, row, language_urls, language_ids):
+    a = attrs(info)
+    tvg_id = a.get("tvg-id", "")
+    for label in ("Bengali", "Odia", "Hindi"):
+        if a.get("url", "") in language_urls[label] or (tvg_id and tvg_id in language_ids[label]):
+            return label
+    raw = (row.get("languages") or "").lower()
+    tokens = {norm(t) for t in re.split(r"[,;|/ ]+", raw) if t.strip()}
     compact = norm(raw)
     if "bengali" in compact or "bangla" in compact or tokens.intersection({"ben", "bn"}):
         return "Bengali"
@@ -112,7 +117,7 @@ def language_group(row, info_attrs=None):
         return "Hindi"
     return "Other"
 
-def classify_india(info, channels):
+def classify_india(info, channels, language_urls, language_ids):
     row, name, info_attrs = channel_record(info, channels)
     key = norm(name)
     base = OVERRIDES.get(key)
@@ -140,7 +145,7 @@ def classify_india(info, channels):
                 base = "Indian - Others"
 
     if base in {"Indian - News", "Indian - Entertainment"}:
-        return f"{base} / {language_group(row, info_attrs)}"
+        return f"{base} / {language_group(info, row, language_urls, language_ids)}"
     return base
 
 def set_group(info, group):
@@ -165,6 +170,12 @@ def main():
     english_entries = parse_m3u(fetch(SOURCES[2][1]))
     english_urls = {url for _, url in english_entries}
     english_ids = {attrs(info).get("tvg-id", "") for info, _ in english_entries}
+    language_urls = {}
+    language_ids = {}
+    for label, source_url in LANGUAGE_SOURCES.items():
+        lang_entries = parse_m3u(fetch(source_url))
+        language_urls[label] = {url for _, url in lang_entries}
+        language_ids[label] = {attrs(info).get("tvg-id", "") for info, _ in lang_entries if attrs(info).get("tvg-id", "")}
 
     entries = []
     seen = set()
@@ -174,7 +185,7 @@ def main():
         if url in seen:
             continue
         seen.add(url)
-        group = classify_india(info, channels)
+        group = classify_india(info, channels, language_urls, language_ids)
         entries.append((group, display_name(info), info, url))
         counts[group] += 1
 
