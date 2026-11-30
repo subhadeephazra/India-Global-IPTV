@@ -95,16 +95,31 @@ def channel_record(info, channels):
                 break
     return row, name, a
 
-def language_group(row):
-    raw = (row.get("languages") or "").lower()
-    tokens = {t.strip() for t in re.split(r"[,;|/ ]+", raw) if t.strip()}
-    for label, aliases in LANGUAGE_ALIASES.items():
-        if tokens.intersection(aliases):
-            return label
+def language_group(row, info_attrs=None):
+    # IPTV-org database values may be full language names or ISO codes;
+    # some playlist entries also expose tvg-language metadata.
+    raw = " ".join([
+        row.get("languages") or "",
+        (info_attrs or {}).get("tvg-language", ""),
+        (info_attrs or {}).get("language", ""),
+    ]).lower()
+    compact = norm(raw)
+    if any(norm(alias) in compact for alias in (
+        "Bengali", "Bangla", "ben", "bn"
+    )):
+        return "Bengali"
+    if any(norm(alias) in compact for alias in (
+        "Odia", "Oriya", "ori", "ory"
+    )):
+        return "Odia"
+    if any(norm(alias) in compact for alias in (
+        "Hindi", "hin", "hi"
+    )):
+        return "Hindi"
     return "Other"
 
 def classify_india(info, channels):
-    row, name, _ = channel_record(info, channels)
+    row, name, info_attrs = channel_record(info, channels)
     key = norm(name)
     base = OVERRIDES.get(key)
     if not base:
@@ -131,7 +146,7 @@ def classify_india(info, channels):
                 base = "Indian - Others"
 
     if base in {"Indian - News", "Indian - Entertainment"}:
-        return f"{base} / {language_group(row)}"
+        return f"{base} / {language_group(row, info_attrs)}"
     return base
 
 def set_group(info, group):
