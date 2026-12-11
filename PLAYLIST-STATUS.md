@@ -1,6 +1,6 @@
 # Bengali, Odia and Hindi playlist status
 
-Generated: 2026-12-10T18:12:39.278985+00:00
+Generated: 2026-12-11T19:35:22.969963+00:00
 
 Selected unique streams: 128
 
@@ -17,6 +17,6 @@ Selected unique streams: 128
 - Odia: 4
 - Hindi: 105
 
-Excluded: 10950 streams outside the three target languages; 311 target-language streams without one of the four requested genres.
+Excluded: 10978 streams outside the three target languages; 311 target-language streams without one of the four requested genres.
 
 Channel names are sorted A-Z inside each main category. News classification has priority over all other genres.
